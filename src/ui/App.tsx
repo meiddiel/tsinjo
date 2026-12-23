@@ -13,7 +13,8 @@ import { Recurrences, FormulaireRecurrence } from './ecrans/Recurrences';
 import { Historique } from './ecrans/Historique';
 import { Reglages } from './ecrans/Reglages';
 import { Verifier } from './ecrans/Verifier';
-import { Vide } from './composants';
+import { DetailsTechniques, diagnosticDe, Vide } from './composants';
+import type { Diagnostic } from '../google/api';
 import type { TypeOperation } from '../domaine/types';
 
 const ONGLETS = [
@@ -93,7 +94,7 @@ export function App() {
 
 function BarreEtat() {
   const { profil, local, enLigne, session, syncEnCours, erreurSync } = useApp();
-  const [erreur, setErreur] = useState('');
+  const [erreur, setErreur] = useState<{ message: string; diagnostic: Diagnostic | null } | null>(null);
   if (profil?.genre === 'demo') {
     return <div className="bandeau attention"><span><strong>Mode démonstration</strong> — données fictives, jamais synchronisées.</span>
       <button type="button" onClick={() => void app.effacerDonneesLocales()}>Quitter</button></div>;
@@ -101,11 +102,11 @@ function BarreEtat() {
   const attente = local?.file.size ?? 0;
   const aVerifier = new Set(local?.conflits.map((c) => c.groupe)).size + (local?.anomalies.length ?? 0);
   const connecter = () => {
-    setErreur('');
-    app.connecter().catch((e: Error) => setErreur(e.message));
+    setErreur(null);
+    app.connecter().catch((e: Error) => setErreur({ message: e.message, diagnostic: diagnosticDe(e) }));
   };
   const texte = syncEnCours ? 'Synchronisation en cours…' : !enLigne ? 'Hors connexion' : !session ? 'Google déconnecté' : erreurSync ? 'Erreur de synchronisation' : attente ? 'Changements à envoyer' : 'À jour';
-  const message = erreur || (erreurSync && enLigne ? [erreurSync.titre, ...erreurSync.details].join(' ') : '');
+  const message = erreur?.message || (erreurSync && enLigne ? [erreurSync.titre, ...erreurSync.details].join(' ') : '');
   return (
     <>
       <div className="barre-etat">
@@ -117,7 +118,7 @@ function BarreEtat() {
           ? <button type="button" disabled={syncEnCours} onClick={() => void app.synchroniser()}>Synchroniser</button>
           : <button type="button" onClick={connecter}>Se reconnecter</button>)}
       </div>
-      {message && <div className="bandeau erreur" role="alert"><span>⚠ {message}</span></div>}
+      {message && <div className="bandeau erreur" role="alert"><div>⚠ {message}<DetailsTechniques diagnostic={erreur ? erreur.diagnostic : erreurSync?.diagnostic} /></div></div>}
       {aVerifier > 0 && <a className="bandeau attention" href={lien('verifier')}><span>⚠ {aVerifier} point{aVerifier > 1 ? 's' : ''} à vérifier dans vos données</span><span aria-hidden="true">→</span></a>}
     </>
   );

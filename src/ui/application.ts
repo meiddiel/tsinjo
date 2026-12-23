@@ -1,15 +1,16 @@
 import { deleteDB } from 'idb';
 import { categoriesInitiales } from '../domaine/defauts';
 import { aujourdhui } from '../domaine/dates';
-import { creerAppel, ErreurGoogle, temporisation, type Appel } from '../google/api';
-import { copierClasseur, creerClasseur, lireClasseur, lireCompteGoogle, listerClasseurs, type CompteGoogle } from '../google/classeur';
+import { creerAppel, ErreurGoogle, pendant, temporisation, type Appel, type Diagnostic } from '../google/api';
+import { copierClasseur, lireClasseur, lireCompteGoogle, listerClasseurs, type CompteGoogle } from '../google/classeur';
+import { creerClasseur } from '../google/creation';
 import { ErreurSchema } from '../google/schema';
 import { SessionGoogle } from '../google/session';
 import { MIGRATIONS, ouvrirBase, type Anomalie, type Base } from '../stockage/base';
 import { ecrireMeta, effacerMeta, enregistrer, lireMeta, lireTout, mutation, remplacerLigneInvalide, resoudreConflit, type Choix, type EtatLocal, type Mutation } from '../stockage/depot';
 import { synchroniser } from '../sync/moteur';
 import { donneesDemo } from './demo';
-import { activerProfil, desactiverProfil, idProfil, PROFIL_DEMO, profilActif, retirerProfil, type Profil } from './profils';
+import { activerProfil, creationEnCours, desactiverProfil, idProfil, oublierCreation, PROFIL_DEMO, profilActif, suiviCreation, retirerProfil, type Profil } from './profils';
 
 export interface EtatApplication {
   phase: 'chargement' | 'accueil' | 'pret' | 'panne';
@@ -19,7 +20,7 @@ export interface EtatApplication {
   /** Compte Google vérifié de la session en cours. */
   session: CompteGoogle | null;
   syncEnCours: boolean;
-  erreurSync: { titre: string; details: string[]; reconnexion: boolean } | null;
+  erreurSync: { titre: string; details: string[]; reconnexion: boolean; diagnostic?: Diagnostic | null } | null;
   aujourdhui: string;
 }
 
@@ -41,6 +42,8 @@ export class Application {
     surSessionExpiree: () => {
       this.google.oublier();
       this.#changer({ session: null });
+      // Pendant l'installation, l'écran revient à la connexion : dire pourquoi.
+      if (!this.#etat.profil) this.#changer({ erreurSync: { titre: 'La session Google a expiré. Reconnectez-vous : la configuration reprendra où elle en était.', details: [], reconnexion: true } });
     },
     attendre,
     fetch: (...a) => fetch(...a),
@@ -152,9 +155,10 @@ export class Application {
       const passagere = e instanceof ErreurGoogle && e.passagere;
       this.#changer({
         erreurSync: {
-          titre: e instanceof ErreurSchema ? 'Le tableur a été modifié d\'une façon que l\'application ne sait pas lire. Rien n\'a été changé.' : e instanceof ErreurGoogle ? e.message : 'La synchronisation a échoué. Vos données locales sont intactes.',
+          titre: e instanceof ErreurSchema ? 'Le tableur a été modifié d\'une façon que l\'application ne sait pas lire. Rien n\'a été changé.' : e instanceof ErreurGoogle ? (e.code === 'session' ? e.message : `La synchronisation a échoué, vos données locales sont intactes. ${e.message}`) : 'La synchronisation a échoué. Vos données locales sont intactes.',
           details: e instanceof ErreurSchema ? e.raisons : [],
           reconnexion: e instanceof ErreurGoogle && e.code === 'session',
+          diagnostic: e instanceof ErreurGoogle ? e.diagnostic : null,
         },
       });
       if (passagere) setTimeout(() => this.programmer(0), 15_000 + temporisation(Math.min(this.#echecs++, 5)) * 4);
@@ -179,7 +183,7 @@ export class Application {
   async connecter(): Promise<CompteGoogle> {
     const profil = this.#etat.profil;
     await this.google.connecter({ email: profil?.genre === 'google' ? profil.email || undefined : undefined });
-    const compte = await lireCompteGoogle(this.appel);
+    const compte = await pendant('Votre compte Google n\'a pas pu être identifié.', () => lireCompteGoogle(this.appel));
     if (profil?.genre === 'google' && compte.id !== profil.compteGoogle) {
       this.google.oublier();
       this.#changer({
@@ -193,21 +197,34 @@ export class Application {
     return compte;
   }
 
-  listerTableurs = () => listerClasseurs(this.appel);
+  /** Le tableur en cours de création n'est pas proposé : il se termine avec « Reprendre la création ». */
+  listerTableurs = async () => {
+    const enCours = this.creationInterrompue()?.id;
+    return (await pendant('La liste de vos tableurs n\'a pas pu être lue.', () => listerClasseurs(this.appel))).filter((f) => f.id !== enCours);
+  };
+  creationInterrompue = () => (this.#etat.session ? creationEnCours(this.#etat.session.id) : null);
 
   async creerTableur(): Promise<void> {
-    const { id } = await creerClasseur(this.appel, 'Tsinjo');
-    await this.ouvrirTableur(id);
+    const session = this.#etat.session;
+    if (!session) throw new ErreurGoogle('session', 'Reconnectez-vous à Google.');
+    const creer = async () => {
+      const id = await creerClasseur(this.appel, suiviCreation(session.id), 'Tsinjo', attendre);
+      await this.ouvrirTableur(id);
+    };
+    // Deux onglets ne créent pas chacun leur tableur.
+    if (navigator.locks) await navigator.locks.request(`creation:${session.id}`, creer);
+    else await creer();
   }
 
   /** Vérifie d'abord la compatibilité en lecture seule : un tableur incompatible n'est jamais modifié. */
   async ouvrirTableur(classeurId: string): Promise<void> {
     const session = this.#etat.session;
     if (!session) throw new ErreurGoogle('session', 'Reconnectez-vous à Google.');
-    const { titre } = await lireClasseur(this.appel, classeurId);
+    const { titre } = await pendant('Le tableur n\'a pas pu être ouvert.', () => lireClasseur(this.appel, classeurId));
     const profil: Profil = { id: idProfil(session.id, classeurId), genre: 'google', compteGoogle: session.id, email: session.email, classeurId, titre, configure: false };
     await this.#ouvrir(profil);
     activerProfil(profil);
+    if (creationEnCours(session.id)?.id === classeurId) oublierCreation(session.id);
     // Demande au navigateur de ne pas évincer les données locales si l'espace manque.
     void navigator.storage?.persist?.();
     await this.preparer();
@@ -228,7 +245,7 @@ export class Application {
   async sauvegarder(): Promise<string> {
     const p = this.#etat.profil!;
     const nom = `${p.titre} — sauvegarde du ${this.#etat.aujourdhui}`;
-    return (await copierClasseur(this.appel, p.classeurId, nom)).name;
+    return (await pendant('La copie de sauvegarde a échoué.', () => copierClasseur(this.appel, p.classeurId, nom))).name;
   }
 
   async demarrerDemo() {

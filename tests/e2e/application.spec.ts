@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ajouterDepense, brancher, installerApplication, pret } from '../outils/navigateur';
+import { erreurGoogle } from '../outils/faux-google';
 
 const texte = async (page: Page, sel: string) => (await page.locator(sel).innerText()).replace(/[\u202f\u00a0]/g, ' ');
 const total = (page: Page) => texte(page, 'section[aria-labelledby=t-argent] .chiffre-cle strong');
@@ -7,7 +8,7 @@ let erreurs: string[] = [];
 test.beforeEach(({ page }) => {
   erreurs = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error' && !/ERR_INTERNET|ERR_FAILED|status of 401/.test(m.text())) erreurs.push(m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/ERR_INTERNET|ERR_FAILED|status of 40[13]/.test(m.text())) erreurs.push(m.text()); });
 });
 test.afterEach(() => { expect(erreurs).toEqual([]); });
 
@@ -258,4 +259,50 @@ test('manifeste : identité et portée limitées à /tsinjo/', async ({ page, re
   for (const u of [manifest.id, manifest.startUrl, manifest.scope]) expect(new URL(u ?? '').pathname).toBe('/tsinjo/');
   const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
   expect(new URL(scope).pathname).toBe('/tsinjo/');
+});
+
+test('création refusée puis interrompue : cause affichée, reprise du même fichier après rechargement', async ({ page, context }, info) => {
+  const { google } = await brancher(context);
+  const connecter = async () => {
+    await page.goto('./');
+    await page.getByRole('button', { name: 'Commencer' }).click();
+    await page.getByRole('button', { name: 'Se connecter avec Google' }).click();
+  };
+  await connecter();
+  google.pannes.push({ quand: 'avant', methode: 'POST', reponse: erreurGoogle(403, 'PERMISSION_DENIED') });
+  google.stockage = { limit: '100', usage: '100' };
+  await page.getByRole('button', { name: 'Créer un nouveau tableur privé' }).click();
+  await expect(page.getByRole('alert')).toContainText('stockage de votre compte Google est plein');
+  await page.getByText('Détails techniques').click();
+  const details = page.locator('details.technique');
+  for (const x of ['création du fichier', '403', 'PERMISSION_DENIED', 'espace de stockage plein']) await expect(details).toContainText(x);
+  await expect(details).not.toContainText(/jeton-test|test@example/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: info.outputPath('erreur.png') });
+
+  google.stockage.usage = '10';
+  google.pannes.push({ quand: 'avant', methode: 'POST', url: /batchUpdate/, reponse: erreurGoogle(401, 'UNAUTHENTICATED') });
+  await page.getByRole('button', { name: 'Reprendre la création du tableur' }).click();
+  await expect(page.getByText(/La session Google a expiré/)).toBeVisible();
+  expect(google.classeurs.size).toBe(1);
+
+  await page.reload();
+  await connecter();
+  await page.getByRole('button', { name: 'Reprendre la création du tableur' }).click();
+  await expect(page.getByRole('heading', { name: 'Vos comptes' })).toBeVisible();
+  expect(google.classeurs.size).toBe(1);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('tsinjo:creation')))).toEqual([]);
+});
+
+test('synchronisation refusée : données locales conservées, détails accessibles, puis envoi', async ({ page, context }) => {
+  const { google } = await brancher(context);
+  await installerApplication(page);
+  google.pannes.push({ quand: 'avant', url: /spreadsheets/, reponse: erreurGoogle(403, 'PERMISSION_DENIED') });
+  await ajouterDepense(page, '1000');
+  await expect(page.getByRole('alert')).toContainText('vos données locales sont intactes');
+  await expect(page.getByText(/1 changement en attente/)).toBeVisible();
+  await page.getByText('Détails techniques').click();
+  await expect(page.locator('details.technique')).toContainText('lecture de la structure du tableur');
+  await page.getByRole('button', { name: 'Synchroniser' }).click();
+  await expect.poll(() => google.lignes('Opérations').length).toBe(1);
 });

@@ -7,8 +7,8 @@ import { LIBELLES_FREQUENCE, LIBELLES_STATUT_PREVISION, LIBELLES_STATUT_RECURREN
 import type { Ecriture } from '../sync/plan';
 
 const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
-const DRIVE = 'https://www.googleapis.com/drive/v3';
-const TYPE_TABLEUR = 'application/vnd.google-apps.spreadsheet';
+export const DRIVE = 'https://www.googleapis.com/drive/v3';
+export const TYPE_TABLEUR = 'application/vnd.google-apps.spreadsheet';
 
 const FORMATS = {
   texte: { type: 'TEXT', pattern: '@' },
@@ -73,11 +73,11 @@ interface MetaClasseur {
   sheets: { properties: { sheetId: number; title: string } }[];
 }
 
-const chemin = (id: string) => `${SHEETS}/${encodeURIComponent(id)}`;
+export const chemin = (id: string) => `${SHEETS}/${encodeURIComponent(id)}`;
 
 /** Lit tout le classeur. Toute anomalie de structure lève ErreurSchema AVANT la moindre comparaison. */
 export async function lireClasseur(appel: Appel, id: string): Promise<Instantane> {
-  const meta = await appel<MetaClasseur>(`${chemin(id)}?fields=spreadsheetId,properties.title,sheets.properties(sheetId,title)`);
+  const meta = await appel<MetaClasseur>(`${chemin(id)}?fields=spreadsheetId,properties.title,sheets.properties(sheetId,title)`, { operation: 'lecture de la structure du tableur' });
   const parTitre = new Map(meta.sheets.map((s) => [s.properties.title, s.properties.sheetId]));
   const onglets = [ONGLET_PARAMETRES, ...TABLES.map((t) => ONGLETS[t])];
   const raisons = onglets.filter((o) => !parTitre.has(o)).map((o) => `Onglet « ${o} » introuvable.`);
@@ -85,7 +85,7 @@ export async function lireClasseur(appel: Appel, id: string): Promise<Instantane
 
   const p = new URLSearchParams({ majorDimension: 'ROWS', valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'SERIAL_NUMBER' });
   for (const o of onglets) p.append('ranges', `'${o}'`);
-  const { valueRanges } = await appel<{ valueRanges?: { values?: Valeur[][] }[] }>(`${chemin(id)}/values:batchGet?${p}`);
+  const { valueRanges } = await appel<{ valueRanges?: { values?: Valeur[][] }[] }>(`${chemin(id)}/values:batchGet?${p}`, { operation: 'lecture des données du tableur' });
   if (valueRanges?.length !== onglets.length) throw new ErreurSchema(['Lecture incomplète du tableur : rien n\'a été modifié.']);
 
   lireParametres(valueRanges[0]!.values ?? [], raisons);
@@ -98,40 +98,38 @@ export async function lireClasseur(appel: Appel, id: string): Promise<Instantane
 }
 
 export async function ecrireClasseur(appel: Appel, id: string, ecritures: readonly Ecriture[], feuilles: Record<Table, Feuille>): Promise<void> {
-  await appel(`${chemin(id)}:batchUpdate`, { methode: 'POST', corps: { requests: versRequetes(ecritures, feuilles) } });
+  await appel(`${chemin(id)}:batchUpdate`, { operation: 'écriture dans le tableur', methode: 'POST', corps: { requests: versRequetes(ecritures, feuilles) } });
 }
 
 const IDS_FEUILLES: Record<Table, number> = { comptes: 2, categories: 3, operations: 1, budgets: 4, previsions: 6, recurrences: 7 };
 const ORDRE: readonly Table[] = ['operations', 'previsions', 'recurrences', 'comptes', 'categories', 'budgets'];
 const GRIS = { red: 0.93, green: 0.93, blue: 0.93 };
 
-export function corpsCreation(titre: string): unknown {
+/** Onglets et en-têtes, en une seule requête : Google applique tout ou rien, jamais un tableur à moitié prêt. */
+export function corpsInitialisation(feuillesVides: readonly number[]): { requests: unknown[] } {
   const entete = (t: string, technique = false) => ({
     userEnteredValue: { stringValue: t },
     userEnteredFormat: { textFormat: { bold: true }, ...(technique ? { backgroundColor: GRIS } : {}) },
   });
   const ligne = (...v: string[]) => ({ values: v.map((x) => ({ userEnteredValue: { stringValue: x }, userEnteredFormat: { numberFormat: FORMATS.texte } })) });
+  const onglet = (sheetId: number, title: string, index: number, rowCount: number, columnCount: number, rows: unknown[]) => [
+    { addSheet: { properties: { sheetId, title, index, gridProperties: { frozenRowCount: 1, rowCount, columnCount } } } },
+    { updateCells: { start: { sheetId, rowIndex: 0, columnIndex: 0 }, rows, fields: 'userEnteredValue,userEnteredFormat' } },
+  ];
   return {
-    properties: { title: titre, locale: 'fr_FR', timeZone: 'Indian/Antananarivo' },
-    sheets: [
-      ...ORDRE.map((t) => ({
-        properties: { sheetId: IDS_FEUILLES[t], title: ONGLETS[t], gridProperties: { frozenRowCount: 1, rowCount: 1000, columnCount: COLONNES[t].length } },
-        data: [{ startRow: 0, startColumn: 0, rowData: [{ values: COLONNES[t].map((c) => entete(c.titre, c.technique)) }] }],
-      })),
-      {
-        properties: { sheetId: 5, title: ONGLET_PARAMETRES, gridProperties: { frozenRowCount: 1, rowCount: 50, columnCount: 3 } },
-        data: [{
-          startRow: 0, startColumn: 0,
-          rowData: [
-            { values: ['Paramètre', 'Valeur', 'Description'].map((t) => entete(t)) },
-            ligne('application', MARQUEUR_APPLICATION, 'Technique : ne pas modifier.'),
-            ligne('version_schema', String(VERSION_SCHEMA), 'Technique : ne pas modifier.'),
-            ligne('devise', 'MGA', 'Montants entiers en ariary.'),
-            ligne('fuseau', 'Indian/Antananarivo', 'Fuseau des dates financières.'),
-            ligne('regle_solde_initial', 'debut_de_journee', 'Les opérations antérieures à la date du solde initial n\'en modifient pas le solde.'),
-          ],
-        }],
-      },
+    requests: [
+      { updateSpreadsheetProperties: { properties: { locale: 'fr_FR', timeZone: 'Indian/Antananarivo' }, fields: 'locale,timeZone' } },
+      ...ORDRE.flatMap((t, i) => onglet(IDS_FEUILLES[t], ONGLETS[t], i, 1000, COLONNES[t].length, [{ values: COLONNES[t].map((c) => entete(c.titre, c.technique)) }])),
+      ...onglet(5, ONGLET_PARAMETRES, ORDRE.length, 50, 3, [
+        { values: ['Paramètre', 'Valeur', 'Description'].map((t) => entete(t)) },
+        ligne('application', MARQUEUR_APPLICATION, 'Technique : ne pas modifier.'),
+        ligne('version_schema', String(VERSION_SCHEMA), 'Technique : ne pas modifier.'),
+        ligne('devise', 'MGA', 'Montants entiers en ariary.'),
+        ligne('fuseau', 'Indian/Antananarivo', 'Fuseau des dates financières.'),
+        ligne('regle_solde_initial', 'debut_de_journee', 'Les opérations antérieures à la date du solde initial n\'en modifient pas le solde.'),
+      ]),
+      // La feuille vide que Google ajoute à tout nouveau tableur.
+      ...feuillesVides.map((sheetId) => ({ deleteSheet: { sheetId } })),
     ],
   };
 }
@@ -187,33 +185,22 @@ export function corpsMiseEnForme(): unknown {
   return { requests };
 }
 
-/** Crée un nouveau tableur privé. Ne touche à aucun fichier existant. */
-export async function creerClasseur(appel: Appel, titre: string): Promise<{ id: string; miseEnForme: boolean }> {
-  const { spreadsheetId } = await appel<MetaClasseur>(SHEETS, { methode: 'POST', corps: corpsCreation(titre) });
-  try {
-    await appel(`${chemin(spreadsheetId)}:batchUpdate`, { methode: 'POST', corps: corpsMiseEnForme() });
-    return { id: spreadsheetId, miseEnForme: true };
-  } catch {
-    return { id: spreadsheetId, miseEnForme: false };
-  }
-}
-
 export interface FichierDrive { id: string; name: string; modifiedTime: string }
 
 /** Avec la portée drive.file, Drive ne renvoie que les fichiers créés ou ouverts par cette application. */
 export async function listerClasseurs(appel: Appel): Promise<FichierDrive[]> {
   const p = new URLSearchParams({ q: `mimeType='${TYPE_TABLEUR}' and trashed=false`, fields: 'files(id,name,modifiedTime)', orderBy: 'modifiedTime desc', pageSize: '50' });
-  return (await appel<{ files?: FichierDrive[] }>(`${DRIVE}/files?${p}`)).files ?? [];
+  return (await appel<{ files?: FichierDrive[] }>(`${DRIVE}/files?${p}`, { operation: 'liste des tableurs' })).files ?? [];
 }
 
 export async function copierClasseur(appel: Appel, id: string, nom: string): Promise<FichierDrive> {
-  return appel<FichierDrive>(`${DRIVE}/files/${encodeURIComponent(id)}/copy?fields=id,name,modifiedTime`, { methode: 'POST', corps: { name: nom } });
+  return appel<FichierDrive>(`${DRIVE}/files/${encodeURIComponent(id)}/copy?fields=id,name,modifiedTime`, { operation: 'copie de sauvegarde', methode: 'POST', corps: { name: nom } });
 }
 
 export interface CompteGoogle { id: string; email: string }
 
 export async function lireCompteGoogle(appel: Appel): Promise<CompteGoogle> {
-  const { user } = await appel<{ user: { permissionId: string; emailAddress?: string } }>(`${DRIVE}/about?fields=user(permissionId,emailAddress)`);
+  const { user } = await appel<{ user: { permissionId: string; emailAddress?: string } }>(`${DRIVE}/about?fields=user(permissionId,emailAddress)`, { operation: 'identification du compte' });
   return { id: user.permissionId, email: user.emailAddress ?? '' };
 }
 

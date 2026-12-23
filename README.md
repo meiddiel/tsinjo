@@ -73,11 +73,12 @@ L'envoi a lieu quand l'application est **ouverte**, avec Internet et une session
 | Message ou symptôme | Que faire |
 |---|---|
 | « Google déconnecté » | Touchez **Se reconnecter**. C'est normal, rien n'est perdu. |
-| `redirect_uri_mismatch`, `origin_mismatch` ou « origin not allowed » | L'origine déclarée doit être exactement `https://pseudo.github.io`, sans `/depot/`. La prise en compte peut demander du temps. |
+| `redirect_uri_mismatch`, `origin_mismatch` ou « origin not allowed » | L'origine déclarée doit être exactement `https://meiddiel.github.io`, sans `/tsinjo/`. La prise en compte peut demander du temps. |
 | « Access blocked », `access_denied` | En mode test, ajoutez votre adresse dans **Audience > Test users**. |
 | `invalid_client` | La variable `GOOGLE_CLIENT_ID` est erronée. Corrigez-la puis relancez le déploiement. |
 | « La connexion Google n'est pas encore configurée » | La variable n'était pas définie lors de la compilation. |
-| « L'API … n'est pas activée » | Activez Google Sheets API **et** Google Drive API. |
+| « … n'est pas activée » | Activez l'API nommée (Google Sheets API **et** Google Drive API sont nécessaires). |
+| « Le tableur n'a pas pu être créé » ou « sa préparation a échoué » | Lisez la cause, ouvrez **Détails techniques**, puis suivez le [dépannage Google](docs/GOOGLE.md#dépannage). Réessayer ne crée pas de second tableur. |
 | « Fenêtre bloquée » | Autorisez les fenêtres pop-up pour le site. |
 | « Tableur introuvable » | Il est à la corbeille, ou n'est pas accessible à l'application avec ce compte. |
 | « Tableur modifié d'une façon que l'application ne sait pas lire » | Un onglet ou un titre de colonne a changé. Le message dit lequel ; remettez le nom d'origine. |

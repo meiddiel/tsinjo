@@ -9,6 +9,7 @@ Durée : environ 10 minutes. Aucun moyen de paiement n'est nécessaire.
 | Connexion depuis un site statique | Google Identity Services, **modèle jeton** : une fenêtre Google renvoie un jeton d'accès au navigateur. Pas de serveur ni de secret. |
 | Autorisation demandée | `https://www.googleapis.com/auth/drive.file` **uniquement** : les fichiers créés par l'application ou que vous lui ouvrez. Google la classe *non sensible*. |
 | Données | API Google Sheets v4 |
+| Création du tableur | API Google Drive v3 (`files.create`), puis onglets et en-têtes par Sheets |
 | Liste, copie du tableur, identité du compte | API Google Drive v3, avec la même autorisation |
 
 L'autre flux de Google (« code ») fournit un jeton de rafraîchissement mais suppose un serveur capable de garder un secret : il est écarté.
@@ -69,6 +70,23 @@ Inutile pour les tableurs créés par l'application et ses copies de sauvegarde.
 ## Retirer l'accès
 
 **Réglages > Retirer l'accès Google**, ou <https://myaccount.google.com/connections>. Le tableur reste dans votre Drive.
+
+## Dépannage
+
+Sous un message d'erreur Google, touchez **Détails techniques** : opération, code HTTP, statut et raison donnés par Google. Le bouton **Copier** ne reprend ni jeton, ni adresse, ni donnée financière.
+
+| Message | Code et raison habituels | Que faire |
+|---|---|---|
+| API « pas activée » | 403 `SERVICE_DISABLED`, `accessNotConfigured` | Activez l'API nommée dans le projet de l'identifiant client, puis patientez quelques minutes. |
+| Autorisation insuffisante | 403 `ACCESS_TOKEN_SCOPE_INSUFFICIENT`, `insufficientPermissions` | Reconnectez-vous en cochant l'accès aux fichiers. Vérifiez la portée `drive.file` dans *Data Access*. |
+| Session expirée ou révoquée | 401 `UNAUTHENTICATED` | Reconnectez-vous. |
+| Stockage plein | 403 `storageQuotaExceeded`, ou 403 sans raison avec le constat « espace de stockage plein » | Libérez de la place : <https://one.google.com/storage>. |
+| Google refuse cette action | 403 `PERMISSION_DENIED` sans raison | Vérifiez le compte utilisé. Si le constat indique « espace de stockage disponible », gardez les détails techniques. |
+| Tableur introuvable | 404 `notFound` | Il est supprimé, ou n'a pas été ouvert avec cette application. |
+| Quota atteint | 429, ou 403 `rateLimitExceeded` | Attendez une minute. |
+| Connexion à Google impossible | aucun code HTTP | Réseau coupé, bloqueur de publicités ou pare-feu. |
+
+**Création interrompue.** L'application note une clé aléatoire avant de créer le fichier, et l'inscrit dans ses propriétés privées. **Reprendre la création du tableur** retrouve ce fichier au lieu d'en créer un second. Si vous effacez les données du site entre-temps, cette clé est perdue : supprimez alors à la main le tableur « Tsinjo » vide.
 
 ## Quotas
 

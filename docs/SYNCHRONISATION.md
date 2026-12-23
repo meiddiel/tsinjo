@@ -38,6 +38,17 @@ Elle se lance à la connexion, après une saisie, au retour d'Internet ou au pre
 | Session expirée ou accès révoqué | Arrêt, bouton **Se reconnecter**, file conservée. |
 | Autre compte Google choisi | Refusé. Chaque couple compte + tableur a sa propre base locale. |
 
+## Création du tableur
+
+1. Une clé aléatoire est enregistrée sur l'appareil.
+2. `files.create` (Drive) crée un tableur vide et privé portant cette clé dans `appProperties`.
+3. Un seul `spreadsheets.batchUpdate` ajoute les sept onglets et leurs en-têtes : tout ou rien.
+4. La mise en forme est facultative : son échec ne bloque rien.
+
+Après une réponse perdue, une fermeture ou une session expirée, l'application cherche la clé avant de créer quoi que ce soit, puis reprend à l'étape manquante. Un tableur partagé est refusé.
+
+Limite : si la recherche de Drive ne voit pas encore un fichier créé quelques secondes plus tôt, un second tableur vide reste possible.
+
 ## Conflits
 
 L'écran **À vérifier** montre les deux versions et leurs différences. En attendant votre choix, rien n'est écrasé et l'application utilise sa version. Si Sheets change encore après votre choix, un nouveau conflit est signalé.

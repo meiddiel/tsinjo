@@ -9,7 +9,7 @@ import { urlClasseur } from '../../google/classeur';
 import { NOM_MAX, nettoyerTexte } from '../../google/codec';
 import { nouvelId } from '../../stockage/base';
 import { mutation } from '../../stockage/depot';
-import { Case, Champ, ChampMontant, Confirmation, Modale, Puces, useAction } from '../composants';
+import { Case, Champ, ChampMontant, Confirmation, DetailsTechniques, Modale, Puces, useAction } from '../composants';
 import { app, categoriesChoix, comptesChoix, lien, telecharger, useDonnees } from '../contexte';
 
 export function Reglages() {
@@ -52,7 +52,7 @@ function SectionGoogle() {
   const { profil, session, local, enLigne } = useDonnees();
   const [dialogue, setDialogue] = useState<'deconnecter' | 'revoquer' | 'effacer' | null>(null);
   const [message, setMessage] = useState('');
-  const { occupe, lancer, erreur } = useAction();
+  const { occupe, lancer, erreur, diagnostic } = useAction();
   const n = local.file.size;
   const attente = n > 0 && <p className="erreur-champ">⚠ {n} changement{n > 1 ? 's' : ''} pas encore dans Google Sheets.</p>;
   return (
@@ -68,6 +68,7 @@ function SectionGoogle() {
         <button type="button" className="danger" onClick={() => setDialogue('effacer')}>Effacer les données de cet appareil</button>
       </div>
       {erreur && <p className="erreur-champ" role="alert">⚠ {erreur}</p>}
+      <DetailsTechniques diagnostic={diagnostic} />
       {dialogue === 'deconnecter' && <Confirmation titre="Se déconnecter ?" action="Se déconnecter" danger={false} fermer={() => setDialogue(null)} confirmer={() => app.deconnecter()}
         texte={<>{attente}<p>Vos données restent sur cet appareil et réapparaîtront à la reconnexion avec le même compte. Il faudra Internet pour revenir. Pour ne rien laisser sur un appareil partagé, choisissez plutôt « Effacer les données de cet appareil ».</p></>} />}
       {dialogue === 'revoquer' && <Confirmation titre="Retirer l'accès Google ?" action="Retirer l'accès" fermer={() => setDialogue(null)} confirmer={() => app.revoquer()}
