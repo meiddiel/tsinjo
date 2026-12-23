@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mutationsOperation, mutationsSuppression } from '../../src/domaine/actions';
 import { mutationsPaiement, occurrence, situation, suivreToutes } from '../../src/domaine/previsions';
-import { lireClasseur } from '../../src/google/classeur';
+import { lireClasseur, lirePartage } from '../../src/google/classeur';
 import { ErreurSchema } from '../../src/google/schema';
 import { MIGRATIONS, ouvrirBase } from '../../src/stockage/base';
 import { ErreurDejaEnregistre, lireTout, remplacerLigneInvalide, resoudreConflit } from '../../src/stockage/depot';
@@ -364,6 +364,42 @@ describe('prévisions et récurrences synchronisées', () => {
     await resoudreConflit(tel.db, `previsions:${occ.id}`, 'sheets');
     await tel.sync();
     expect(google.lignes('Prévisions').find((l) => l.Identifiant === occ.id)!['État']).toBe('Annulée');
+  });
+});
+
+describe('lecture en parallèle', () => {
+  it('demande structure et données ensemble : trois attentes au lieu de cinq', async () => {
+    await tel.saisir(m('operations', op('a')));
+    let enCours = 0;
+    let vagues = 0;
+    const f = google.fetch;
+    google.fetch = async (...a) => {
+      if (enCours++ === 0) vagues++;
+      await new Promise((ok) => setTimeout(ok, 5));
+      try { return await f(...a); } finally { enCours--; }
+    };
+    await tel.sync();
+    expect(vagues).toBe(3);
+    expect(google.lignes(O)).toHaveLength(1);
+  });
+  it('une seule des deux lectures échoue : rien n\'est modifié', async () => {
+    await tel.saisir(m('operations', op('a')));
+    for (const url of [/batchGet/, /fields=spreadsheetId/]) {
+      google.pannes.push({ quand: 'avant', url, reponse: erreurHttp(403) });
+      await expect(tel.sync()).rejects.toMatchObject({ code: 'refus' });
+    }
+    expect((await tel.etat()).file.size).toBe(1);
+    expect(google.lignes(O)).toHaveLength(0);
+  });
+});
+
+describe('contrôle du partage', () => {
+  it.each([[undefined, null], ['anyone', 'lien'], ['user', 'personnes']] as const)('%s → %s, sans rien modifier', async (partage, attendu) => {
+    const c = google.classeurs.get(tel.classeur)!;
+    if (partage) c.partage = partage;
+    google.requetes.length = 0;
+    expect(await lirePartage(tel.appel, tel.classeur)).toBe(attendu);
+    expect(google.requetes.map((r) => r.methode)).toEqual(['GET']);
   });
 });
 

@@ -72,6 +72,8 @@ L'envoi a lieu quand l'application est **ouverte**, avec Internet et une session
 
 | Message ou symptôme | Que faire |
 |---|---|
+| « Enregistré sur l'appareil » | La saisie est en sécurité. L'envoi vers Sheets continue seul, inutile d'attendre. |
+| « Votre tableur est visible par toute personne qui a son lien » | Dans Sheets, **Partager > Accès général > Limité**. L'application ne modifie jamais les droits d'accès. |
 | « Google déconnecté » | Touchez **Se reconnecter**. C'est normal, rien n'est perdu. |
 | `redirect_uri_mismatch`, `origin_mismatch` ou « origin not allowed » | L'origine déclarée doit être exactement `https://meiddiel.github.io`, sans `/tsinjo/`. La prise en compte peut demander du temps. |
 | « Access blocked », `access_denied` | En mode test, ajoutez votre adresse dans **Audience > Test users**. |
