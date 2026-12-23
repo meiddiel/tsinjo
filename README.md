@@ -1,4 +1,6 @@
-# Suivi des dépenses
+# Tsinjo
+
+**Mes finances, aujourd’hui et demain.** — <https://meiddiel.github.io/tsinjo/>
 
 Application personnelle, en français, pour noter ses dépenses, revenus et transferts en ariary, préparer ses échéances et suivre ses budgets. Elle s'installe sur Android, fonctionne hors connexion et enregistre les données dans **un tableur Google Sheets privé**.
 
@@ -22,7 +24,7 @@ Il faut Node.js 22.12 ou plus récent.
 ```bash
 npm ci
 cp .env.example .env.local   # facultatif : la démonstration fonctionne sans Google
-npm run dev                  # http://localhost:5173
+npm run dev                  # http://localhost:5173/tsinjo/
 ```
 
 | Commande | Rôle |

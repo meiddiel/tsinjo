@@ -1,5 +1,5 @@
 {
-  "name": "suivi-depenses",
+  "name": "tsinjo",
   "private": true,
   "version": "1.0.0",
   "description": "Application personnelle de suivi des dépenses et revenus (PWA + Google Sheets)",

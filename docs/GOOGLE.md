@@ -15,10 +15,10 @@ L'autre flux de Google (« code ») fournit un jeton de rafraîchissement mais s
 
 ## Étapes
 
-1. **Projet** — Sur <https://console.cloud.google.com/>, créez un projet, par exemple « Suivi dépenses ».
+1. **Projet** — Sur <https://console.cloud.google.com/>, créez un projet, par exemple « Tsinjo ».
 2. **API** — Dans *API et services > Bibliothèque*, activez **Google Sheets API** et **Google Drive API**.
 3. **Écran de consentement** — Dans *Google Auth Platform* :
-   - *Branding* : nom de l'application et votre adresse de contact ;
+   - *Branding* : nom de l'application (Tsinjo) et votre adresse de contact ;
    - *Audience* : type **External** ;
    - *Data Access* : ajoutez la portée `…/auth/drive.file`, et aucune autre.
 4. **Utilisateur de test** — *Audience > Test users* : ajoutez votre adresse Gmail.
@@ -26,11 +26,11 @@ L'autre flux de Google (« code ») fournit un jeton de rafraîchissement mais s
 
    | Champ | Valeur |
    |---|---|
-   | Authorized JavaScript origins | `https://<pseudo>.github.io` |
+   | Authorized JavaScript origins | `https://meiddiel.github.io` |
    | | `http://localhost:5173` et `http://localhost` pour le développement |
    | Authorized redirect URIs | **laisser vide** (ce flux par fenêtre n'en utilise pas) |
 
-   Une origine ne contient **ni chemin ni `/` final** : `https://moi.github.io`, pas `https://moi.github.io/suivi-depenses/`.
+   Une origine ne contient **ni chemin ni `/` final** : `https://meiddiel.github.io`, pas `https://meiddiel.github.io/tsinjo/`.
 6. **Copier l'identifiant client** (`….apps.googleusercontent.com`) dans `.env.local` (`VITE_GOOGLE_CLIENT_ID`) et dans la variable GitHub `GOOGLE_CLIENT_ID`.
 
 Les intitulés de la console peuvent évoluer.
@@ -63,7 +63,7 @@ Conseil : commencez en *Testing*, puis utilisez *Audience > Publish app* une foi
 Inutile pour les tableurs créés par l'application et ses copies de sauvegarde. Pour une copie faite à la main dans Drive :
 
 1. activez **Google Picker API** ;
-2. créez une clé d'API, restreinte au référent `https://<pseudo>.github.io/*` et à Google Picker API ;
+2. créez une clé d'API, restreinte au référent `https://meiddiel.github.io/*` et à Google Picker API ;
 3. définissez les variables `GOOGLE_API_KEY` et `GOOGLE_PROJECT_NUMBER` (numéro du projet, pas son nom).
 
 ## Retirer l'accès

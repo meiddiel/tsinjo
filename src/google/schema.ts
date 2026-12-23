@@ -2,6 +2,7 @@ import { normaliser } from '../domaine/calculs';
 import type { Table } from '../domaine/types';
 
 export const VERSION_SCHEMA = 1;
+/** Écrit dans les tableurs déjà créés : ne pas renommer. */
 export const MARQUEUR_APPLICATION = 'suivi-depenses-pwa';
 
 export type Valeur = string | number | boolean | null;

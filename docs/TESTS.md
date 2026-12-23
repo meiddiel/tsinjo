@@ -18,7 +18,7 @@ Vitest, IndexedDB en mémoire et **simulateur** des API Google. L'horloge systè
 - conflits, deux appareils, renommages, échéance confirmée deux fois ;
 - CSV : accents, guillemets, formules neutralisées.
 
-### Navigateur — 13 tests (`npm run test:e2e`)
+### Navigateur — 14 tests (`npm run test:e2e`)
 
 Chromium émulant un Pixel 7, sur le site **compilé** et servi comme GitHub Pages (sous-dossier, vrais 404). Google y est **simulé**.
 
@@ -40,7 +40,7 @@ Chromium émulant un Pixel 7, sur le site **compilé** et servi comme GitHub Pag
 
 Ces points ne sont **pas vérifiés**. Un simulateur ne prouve pas le comportement du vrai service.
 
-- [ ] Connexion réelle depuis `localhost`, puis depuis `https://<pseudo>.github.io`
+- [ ] Connexion réelle depuis `localhost`, puis depuis `https://meiddiel.github.io`
 - [ ] Création du tableur : sept onglets, listes déroulantes, colonnes grisées
 - [ ] Une dépense apparaît dans Sheets ; un montant modifié dans Sheets revient dans l'application
 - [ ] Ligne ajoutée à la main ; ligne supprimée ; « Supprimé = OUI »

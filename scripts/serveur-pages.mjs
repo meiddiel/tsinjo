@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 
-const prefixe = `/${process.env.DEPOT ?? 'suivi-depenses'}`;
+const prefixe = `/${process.env.DEPOT ?? 'tsinjo'}`;
 const racine = process.env.DOSSIER ?? 'dist';
 const port = Number(process.env.PORT ?? 4173);
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };

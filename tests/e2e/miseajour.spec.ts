@@ -19,7 +19,7 @@ test.afterEach(() => {
 });
 
 test('nouvelle version : proposée, activée sur demande, données conservées', async ({ page }) => {
-  const url = 'http://localhost:4174/suivi-depenses/';
+  const url = 'http://localhost:4174/tsinjo/';
   await page.goto(url);
   await page.getByRole('button', { name: /données fictives/ }).click();
   await ajouterDepense(page, '4321', 'Alimentation', 'Espèces', 'avant mise à jour');

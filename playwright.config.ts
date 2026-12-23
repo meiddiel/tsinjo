@@ -8,7 +8,7 @@ export default defineConfig({
   expect: { timeout: 6_000 },
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? 'github' : 'list',
-  use: { baseURL: 'http://localhost:4173/suivi-depenses/', locale: 'fr-FR', timezoneId: 'America/Los_Angeles', trace: 'off', actionTimeout: 5_000 },
+  use: { baseURL: 'http://localhost:4173/tsinjo/', locale: 'fr-FR', timezoneId: 'America/Los_Angeles', trace: 'off', actionTimeout: 5_000 },
   projects: [{ name: 'android', use: { ...devices['Pixel 7'] } }],
-  webServer: { command: 'npm run build && npm run preview', url: 'http://localhost:4173/suivi-depenses/', reuseExistingServer: !process.env.CI },
+  webServer: { command: 'npm run build && npm run preview', url: 'http://localhost:4173/tsinjo/', reuseExistingServer: !process.env.CI },
 });

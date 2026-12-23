@@ -11,6 +11,7 @@ export interface Profil {
   configure: boolean;
 }
 
+// Identifiants internes d'avant le nom « Tsinjo » : les changer rendrait introuvables les données déjà enregistrées.
 const CLE = 'suivi-depenses:profils';
 interface Registre { actif: string | null; profils: Profil[] }
 

@@ -1,17 +1,11 @@
 # Déployer sur GitHub Pages
 
-1. Créez un dépôt GitHub **public**, vide, par exemple `suivi-depenses`. Avec GitHub Free, Pages nécessite un dépôt public.
-2. **Settings > Pages > Build and deployment > Source : GitHub Actions**.
-3. **Settings > Secrets and variables > Actions > Variables** : ajoutez `GOOGLE_CLIENT_ID` ([docs/GOOGLE.md](GOOGLE.md)). C'est une *variable*, pas un *secret* : la valeur est publique.
-4. Envoyez le code :
+Dépôt : <https://github.com/meiddiel/tsinjo> (public : avec GitHub Free, Pages l'exige). Adresse : <https://meiddiel.github.io/tsinjo/>.
 
-   ```bash
-   git remote add origin https://github.com/<pseudo>/<depot>.git
-   git push -u origin main
-   ```
-
-5. Suivez l'onglet **Actions**. L'adresse sera `https://<pseudo>.github.io/<depot>/`.
-6. Dans Google Cloud, vérifiez que l'origine `https://<pseudo>.github.io` est autorisée.
+1. **Settings > Pages > Build and deployment > Source : GitHub Actions**.
+2. **Settings > Secrets and variables > Actions > Variables** : ajoutez `GOOGLE_CLIENT_ID` ([docs/GOOGLE.md](GOOGLE.md)). C'est une *variable*, pas un *secret* : la valeur est publique.
+3. Envoyez le code sur `main`, puis suivez l'onglet **Actions**.
+4. Dans Google Cloud, vérifiez que l'origine `https://meiddiel.github.io` est autorisée.
 
 Si le premier déploiement a échoué parce que Pages n'était pas encore activé, relancez-le (*Re-run jobs*). Après avoir modifié une variable, relancez aussi le déploiement : elle est intégrée lors de la compilation.
 
@@ -24,9 +18,9 @@ Les actions officielles sont épinglées par empreinte.
 
 ## Chemins et rechargement
 
-- **Chemin de base relatif** (`./`) : le même site compilé fonctionne à la racine ou dans un sous-dossier, quel que soit le nom du dépôt. `BASE_PATH=/mon-depot/ npm run build` impose un chemin absolu si nécessaire.
+- **Chemin de base `/tsinjo/`** : défini dans `vite.config.ts`, `public/manifest.webmanifest` et `public/404.html`. À changer aux trois endroits si le dépôt est renommé.
 - **Navigation par `#/…`** : GitHub Pages ne voit que la racine, donc aucun écran ne donne d'erreur 404 au rechargement.
-- **Manifeste et service worker** : portée `./`, limitée au sous-dossier du dépôt.
+- **Manifeste et service worker** : portée `/tsinjo/`, limitée au sous-dossier du dépôt.
 
 ## Gratuité et quotas
 

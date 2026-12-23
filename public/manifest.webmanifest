@@ -1,12 +1,12 @@
 {
-  "id": "./",
-  "name": "Suivi des dépenses",
-  "short_name": "Dépenses",
-  "description": "Suivi personnel des dépenses et revenus en ariary",
+  "id": "/tsinjo/",
+  "name": "Tsinjo",
+  "short_name": "Tsinjo",
+  "description": "Mes finances, aujourd’hui et demain.",
   "lang": "fr",
   "dir": "ltr",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/tsinjo/",
+  "scope": "/tsinjo/",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#f5f7f6",
@@ -19,7 +19,7 @@
     { "src": "icones/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Nouvelle dépense", "short_name": "Dépense", "url": "./#/nouvelle/depense", "icons": [{ "src": "icones/icone-192.png", "sizes": "192x192" }] },
-    { "name": "Nouveau revenu", "short_name": "Revenu", "url": "./#/nouvelle/revenu", "icons": [{ "src": "icones/icone-192.png", "sizes": "192x192" }] }
+    { "name": "Nouvelle dépense", "short_name": "Dépense", "url": "/tsinjo/#/nouvelle/depense", "icons": [{ "src": "icones/icone-192.png", "sizes": "192x192" }] },
+    { "name": "Nouveau revenu", "short_name": "Revenu", "url": "/tsinjo/#/nouvelle/revenu", "icons": [{ "src": "icones/icone-192.png", "sizes": "192x192" }] }
   ]
 }

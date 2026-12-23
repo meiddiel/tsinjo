@@ -19,13 +19,13 @@ test('première utilisation, dépense, synchronisation, second appareil', async 
   await expect.poll(() => google.lignes('Opérations').length).toBe(1);
   await expect(page.getByText('À jour', { exact: true })).toBeVisible();
 
-  const autre = await browser.newContext({ baseURL: 'http://localhost:4173/suivi-depenses/' });
+  const autre = await browser.newContext({ baseURL: 'http://localhost:4173/tsinjo/' });
   await brancher(autre, google);
   const pc = await autre.newPage();
   await pc.goto('./');
   await pc.getByRole('button', { name: 'Commencer' }).click();
   await pc.getByRole('button', { name: 'Se connecter avec Google' }).click();
-  await pc.getByRole('button', { name: /Suivi des dépenses/ }).click();
+  await pc.getByRole('button', { name: /Tsinjo/ }).click();
   await expect(pc.getByText('Taxi')).toBeVisible();
   expect(await total(pc)).toBe('537 500 Ar');
   expect(google.lignes('Catégories')).toHaveLength(15);
@@ -194,7 +194,7 @@ test('stockage : aucun jeton persistant, aucune réponse Google en cache', async
   expect(traces.stockage).toContain('Espèces');
   expect(traces.stockage).not.toContain(google.jetonValide);
   expect(traces.urls.length).toBeGreaterThan(5);
-  expect(traces.urls.every((u) => u.startsWith('http://localhost:4173/suivi-depenses/'))).toBe(true);
+  expect(traces.urls.every((u) => u.startsWith('http://localhost:4173/tsinjo/'))).toBe(true);
 });
 
 test('démonstration isolée, sans aucun appel réseau à Google', async ({ page, context }) => {
@@ -219,9 +219,9 @@ test('GitHub Pages : sous-dossier, rechargement, liens profonds, 404, manifeste'
     // Pas de débordement horizontal sur mobile.
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   }
-  expect((await request.get('/suivi-depenses/inexistant')).status()).toBe(404);
+  expect((await request.get('/tsinjo/inexistant')).status()).toBe(404);
   const m = await (await request.get('manifest.webmanifest')).json();
-  expect(m).toMatchObject({ start_url: './', scope: './', display: 'standalone' });
+  expect(m).toMatchObject({ start_url: '/tsinjo/', scope: '/tsinjo/', display: 'standalone' });
   expect(m.icons.some((i: { purpose: string }) => i.purpose === 'maskable')).toBe(true);
   for (const i of m.icons) expect((await request.get(i.src)).ok()).toBe(true);
   const cdp = await page.context().newCDPSession(page);
@@ -243,4 +243,15 @@ test('saisie interrompue reprise, montant ambigu refusé', async ({ page, contex
   await page.reload();
   await expect(page.getByLabel('Note (facultatif)')).toHaveValue('brouillon');
   await expect(page.getByText('saisie non terminée a été reprise')).toBeVisible();
+});
+
+test('manifeste : identité et portée limitées à /tsinjo/', async ({ page, request }) => {
+  await page.goto('./');
+  await expect(page).toHaveTitle('Tsinjo');
+  await expect(page.getByText('Mes finances, aujourd’hui et demain.')).toBeVisible();
+  const m = await (await request.get('/tsinjo/manifest.webmanifest')).json() as { id: string; name: string; start_url: string; scope: string };
+  // « id » se résout depuis l'origine, partagée par tous les sites du compte GitHub : il doit être absolu.
+  expect(m).toMatchObject({ name: 'Tsinjo', id: '/tsinjo/', start_url: '/tsinjo/', scope: '/tsinjo/' });
+  const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
+  expect(new URL(scope).pathname).toBe('/tsinjo/');
 });

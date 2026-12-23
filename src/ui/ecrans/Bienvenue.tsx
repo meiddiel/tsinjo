@@ -34,8 +34,9 @@ function Presentation({ commence, commencer }: { commence: boolean; commencer: (
     return (
       <main className="centre">
         <img src="./icones/icone-192.png" width="72" height="72" alt="" />
-        <h1>Suivi des dépenses</h1>
-        <p>Notez vos dépenses et revenus en ariary en quelques secondes, même sans Internet.</p>
+        <h1>Tsinjo</h1>
+        <p><strong>Mes finances, aujourd’hui et demain.</strong></p>
+        <p>Notez vos dépenses et revenus en ariary, préparez les prochains et mettez de l'argent de côté, même sans Internet.</p>
         <ul className="points">
           <li><strong>Vos données restent chez vous.</strong> Elles sont enregistrées sur cet appareil et dans un tableur privé de votre Google Drive.</li>
           <li><strong>Accès minimal.</strong> L'application ne voit que les fichiers qu'elle crée ou que vous lui ouvrez.</li>

@@ -6,11 +6,10 @@ import ts from 'typescript';
 import { defineConfig, type Plugin } from 'vite';
 
 /**
- * Chemin de base RELATIF : le même build fonctionne sous https://<pseudo>.github.io/<depot>/, à la
- * racine ou en local, sans configuration. Possible car la navigation utilise « #/… » : l'URL du
- * document ne change jamais. BASE_PATH permet d'imposer un chemin absolu si besoin.
+ * Sous-dossier de GitHub Pages : https://meiddiel.github.io/tsinjo/. Si le dépôt est renommé, changer
+ * aussi public/manifest.webmanifest et public/404.html. La navigation « #/… » ne change jamais ce chemin.
  */
-const base = process.env.BASE_PATH || './';
+const base = '/tsinjo/';
 
 const CSP = [
   "default-src 'none'",
@@ -32,7 +31,7 @@ const parcourir = (d: string): string[] =>
 /** Ajoute la politique de sécurité et compile sw.js avec la liste exacte des fichiers à garder hors ligne. */
 function pwa(): Plugin {
   return {
-    name: 'pwa-suivi-depenses',
+    name: 'pwa-tsinjo',
     apply: 'build',
     enforce: 'post',
     transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP }, injectTo: 'head-prepend' }],

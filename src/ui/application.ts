@@ -196,7 +196,7 @@ export class Application {
   listerTableurs = () => listerClasseurs(this.appel);
 
   async creerTableur(): Promise<void> {
-    const { id } = await creerClasseur(this.appel, 'Suivi des dépenses');
+    const { id } = await creerClasseur(this.appel, 'Tsinjo');
     await this.ouvrirTableur(id);
   }
 
