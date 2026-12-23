@@ -8,6 +8,7 @@
 <body style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.5rem;line-height:1.5">
 <h1>Page introuvable</h1>
 <p>Cette adresse n'existe pas. Vos données ne sont pas concernées.</p>
-<p><a href="/tsinjo/">Ouvrir Tsinjo</a></p>
+<p><a id="retour" href="/tsinjo/">Ouvrir Tsinjo</a></p>
+<script>document.getElementById("retour").href = "/" + location.pathname.split("/")[1] + "/";</script>
 </body>
 </html>

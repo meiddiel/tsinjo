@@ -24,7 +24,7 @@ Il faut Node.js 22.12 ou plus récent.
 ```bash
 npm ci
 cp .env.example .env.local   # facultatif : la démonstration fonctionne sans Google
-npm run dev                  # http://localhost:5173/tsinjo/
+npm run dev                  # http://localhost:5173
 ```
 
 | Commande | Rôle |

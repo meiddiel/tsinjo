@@ -10,7 +10,7 @@ let serveur: ChildProcess;
 test.beforeEach(async () => {
   dossier = mkdtempSync(join(tmpdir(), 'suivi-'));
   cpSync('dist', dossier, { recursive: true });
-  serveur = spawn('node', ['scripts/serveur-pages.mjs'], { env: { ...process.env, PORT: '4174', DOSSIER: dossier } });
+  serveur = spawn('node', ['scripts/serveur-pages.mjs'], { env: { ...process.env, PORT: '4174', DEPOT: 'Tsinjo', DOSSIER: dossier } });
   await new Promise((ok) => serveur.stdout!.once('data', ok));
 });
 test.afterEach(() => {
@@ -19,7 +19,7 @@ test.afterEach(() => {
 });
 
 test('nouvelle version : proposée, activée sur demande, données conservées', async ({ page }) => {
-  const url = 'http://localhost:4174/tsinjo/';
+  const url = 'http://localhost:4174/Tsinjo/';
   await page.goto(url);
   await page.getByRole('button', { name: /données fictives/ }).click();
   await ajouterDepense(page, '4321', 'Alimentation', 'Espèces', 'avant mise à jour');

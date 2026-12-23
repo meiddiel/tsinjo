@@ -6,10 +6,10 @@ import ts from 'typescript';
 import { defineConfig, type Plugin } from 'vite';
 
 /**
- * Sous-dossier de GitHub Pages : https://meiddiel.github.io/tsinjo/. Si le dépôt est renommé, changer
- * aussi public/manifest.webmanifest et public/404.html. La navigation « #/… » ne change jamais ce chemin.
+ * Chemin de base RELATIF : GitHub Pages sert le site sous le nom exact du dépôt (« tsinjo » ou
+ * « Tsinjo »), et le même build convient aux deux. Possible car la navigation « #/… » ne change pas ce chemin.
  */
-const base = '/tsinjo/';
+const base = './';
 
 const CSP = [
   "default-src 'none'",

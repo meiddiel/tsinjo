@@ -18,9 +18,10 @@ Les actions officielles sont épinglées par empreinte.
 
 ## Chemins et rechargement
 
-- **Chemin de base `/tsinjo/`** : défini dans `vite.config.ts`, `public/manifest.webmanifest` et `public/404.html`. À changer aux trois endroits si le dépôt est renommé.
+- **Chemin de base relatif** (`./`) : le même site compilé fonctionne sous `/tsinjo/` comme sous `/Tsinjo/`. GitHub Pages reprend le nom exact du dépôt, majuscules comprises.
+- **Pas d'`id` dans le manifeste** : il vaut alors `start_url`. Un `id` relatif désignerait la racine de `meiddiel.github.io`, partagée avec vos autres sites.
 - **Navigation par `#/…`** : GitHub Pages ne voit que la racine, donc aucun écran ne donne d'erreur 404 au rechargement.
-- **Manifeste et service worker** : portée `/tsinjo/`, limitée au sous-dossier du dépôt.
+- **Manifeste et service worker** : portée `./`, limitée au sous-dossier du dépôt.
 
 ## Gratuité et quotas
 

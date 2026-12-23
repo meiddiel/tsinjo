@@ -221,7 +221,7 @@ test('GitHub Pages : sous-dossier, rechargement, liens profonds, 404, manifeste'
   }
   expect((await request.get('/tsinjo/inexistant')).status()).toBe(404);
   const m = await (await request.get('manifest.webmanifest')).json();
-  expect(m).toMatchObject({ start_url: '/tsinjo/', scope: '/tsinjo/', display: 'standalone' });
+  expect(m).toMatchObject({ start_url: './', scope: './', display: 'standalone' });
   expect(m.icons.some((i: { purpose: string }) => i.purpose === 'maskable')).toBe(true);
   for (const i of m.icons) expect((await request.get(i.src)).ok()).toBe(true);
   const cdp = await page.context().newCDPSession(page);
@@ -249,9 +249,13 @@ test('manifeste : identité et portée limitées à /tsinjo/', async ({ page, re
   await page.goto('./');
   await expect(page).toHaveTitle('Tsinjo');
   await expect(page.getByText('Mes finances, aujourd’hui et demain.')).toBeVisible();
-  const m = await (await request.get('/tsinjo/manifest.webmanifest')).json() as { id: string; name: string; start_url: string; scope: string };
-  // « id » se résout depuis l'origine, partagée par tous les sites du compte GitHub : il doit être absolu.
-  expect(m).toMatchObject({ name: 'Tsinjo', id: '/tsinjo/', start_url: '/tsinjo/', scope: '/tsinjo/' });
+  const m = await (await request.get('/tsinjo/manifest.webmanifest')).json() as { id?: string; name: string };
+  expect(m.name).toBe('Tsinjo');
+  // Un « id » relatif désignerait la racine de l'origine, partagée par tous les sites du compte GitHub.
+  expect(m.id).toBeUndefined();
+  const cdp = await page.context().newCDPSession(page);
+  const { manifest } = await cdp.send('Page.getAppManifest');
+  for (const u of [manifest.id, manifest.startUrl, manifest.scope]) expect(new URL(u ?? '').pathname).toBe('/tsinjo/');
   const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
   expect(new URL(scope).pathname).toBe('/tsinjo/');
 });
