@@ -4,13 +4,17 @@
  */
 type V = string | number | boolean | null;
 interface Feuille { sheetId: number; title: string; grille: V[][] }
-interface Classeur { id: string; titre: string; feuilles: Feuille[] }
-type Panne = { quand: 'avant' | 'apres'; methode?: 'GET' | 'POST'; reponse: () => Response };
+interface Classeur { id: string; titre: string; feuilles: Feuille[]; appProperties?: Record<string, string>; partage?: boolean; corbeille?: boolean }
+type Panne = { quand: 'avant' | 'apres'; methode?: 'GET' | 'POST'; url?: RegExp; reponse: () => Response };
 
 const json = (corps: unknown, status = 200, entetes: Record<string, string> = {}) =>
   new Response(JSON.stringify(corps), { status, headers: { 'Content-Type': 'application/json', ...entetes } });
 export const reseauCoupe = (): Response => { throw new TypeError('Failed to fetch'); };
 export const erreurHttp = (status: number, corps: unknown = {}, entetes = {}) => () => json(corps, status, entetes);
+/** Corps d'erreur au format actuel de Google (Sheets) ou historique (Drive). */
+export const erreurGoogle = (code: number, status: string, reason?: string, metadata?: Record<string, string>) =>
+  erreurHttp(code, { error: { code, status, message: 'Texte libre de Google', ...(reason ? { details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason, metadata }] } : {}) } });
+export const erreurDrive = (code: number, reason: string) => erreurHttp(code, { error: { code, message: 'Texte libre de Google', errors: [{ domain: 'global', reason }] } });
 
 interface Cellule { userEnteredValue?: { stringValue?: string; numberValue?: number; boolValue?: boolean } }
 const valeur = (c: Cellule): V => c.userEnteredValue?.stringValue ?? c.userEnteredValue?.numberValue ?? c.userEnteredValue?.boolValue ?? null;
@@ -21,6 +25,7 @@ export class FauxGoogle {
   requetes: { methode: string; url: string; corps: string }[] = [];
   compte = { permissionId: 'compte-test', emailAddress: 'test@example.com' };
   jetonValide = 'jeton-test';
+  stockage: { limit?: string; usage: string } = { limit: '100', usage: '10' };
   /** Appelé juste après chaque lecture de valeurs : simule une modification concurrente. */
   apresLecture: (() => void) | null = null;
   #n = 0;
@@ -30,7 +35,7 @@ export class FauxGoogle {
     const methode = (init?.method ?? 'GET') as 'GET' | 'POST';
     const corps = String(init?.body ?? '');
     this.requetes.push({ methode, url: url.href, corps });
-    const i = this.pannes.findIndex((p) => !p.methode || p.methode === methode);
+    const i = this.pannes.findIndex((p) => (!p.methode || p.methode === methode) && (!p.url || p.url.test(url.href)));
     const panne = i >= 0 ? this.pannes.splice(i, 1)[0] : undefined;
     if (panne?.quand === 'avant') return panne.reponse();
     if (new Headers(init?.headers).get('Authorization') !== `Bearer ${this.jetonValide}`) return json({}, 401);
@@ -41,8 +46,19 @@ export class FauxGoogle {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   #traiter(url: URL, methode: string, corps: any): Response {
     const p = decodeURIComponent(url.pathname);
-    if (p === '/drive/v3/about') return json({ user: this.compte });
-    if (p === '/drive/v3/files') return json({ files: [...this.classeurs.values()].map((c) => ({ id: c.id, name: c.titre, modifiedTime: '2026-01-01T00:00:00Z' })) });
+    if (p === '/drive/v3/about') return json(url.searchParams.get('fields')?.startsWith('storageQuota') ? { storageQuota: this.stockage } : { user: this.compte });
+    if (p === '/drive/v3/files' && methode === 'POST') {
+      const id = `classeur-${++this.#n}`;
+      this.classeurs.set(id, { id, titre: corps.name, appProperties: corps.appProperties, feuilles: [{ sheetId: 0, title: 'Feuille 1', grille: [] }] });
+      return json({ id, shared: false, trashed: false });
+    }
+    const fichier = /^\/drive\/v3\/files\/([^/]+)$/.exec(p);
+    if (fichier) {
+      const c = this.classeurs.get(fichier[1]!);
+      return c ? json({ id: c.id, shared: !!c.partage, trashed: !!c.corbeille }) : json({ error: { errors: [{ reason: 'notFound' }] } }, 404);
+    }
+    const recherche = /appProperties has \{ key='([^']+)' and value='([^']+)' \}/.exec(url.searchParams.get('q') ?? '');
+    if (p === '/drive/v3/files') return json({ files: [...this.classeurs.values()].filter((c) => !c.corbeille && (!recherche || c.appProperties?.[recherche[1]!] === recherche[2])).map((c) => ({ id: c.id, name: c.titre, shared: !!c.partage, trashed: false, modifiedTime: '2026-01-01T00:00:00Z' })) });
     const copie = /^\/drive\/v3\/files\/([^/]+)\/copy$/.exec(p);
     if (copie) {
       const c = structuredClone(this.classeurs.get(copie[1]!)!);
@@ -51,20 +67,13 @@ export class FauxGoogle {
       this.classeurs.set(c.id, c);
       return json({ id: c.id, name: c.titre, modifiedTime: '2026-01-01T00:00:00Z' });
     }
-    if (p === '/v4/spreadsheets' && methode === 'POST') {
-      const id = `classeur-${++this.#n}`;
-      this.classeurs.set(id, {
-        id, titre: corps.properties.title,
-        feuilles: corps.sheets.map((s: { properties: { sheetId: number; title: string }; data: { rowData: { values: Cellule[] }[] }[] }) => ({
-          sheetId: s.properties.sheetId, title: s.properties.title, grille: s.data[0]!.rowData.map((r) => r.values.map(valeur)),
-        })),
-      });
-      return json({ spreadsheetId: id });
-    }
     const m = /^\/v4\/spreadsheets\/([^/:]+)(.*)$/.exec(p);
     const c = m && this.classeurs.get(m[1]!);
     if (!c) return json({ error: { status: 'NOT_FOUND' } }, 404);
-    if (m[2] === '') return json({ spreadsheetId: c.id, properties: { title: c.titre }, sheets: c.feuilles.map((f) => ({ properties: { sheetId: f.sheetId, title: f.title } })) });
+    if (m[2] === '') return json({ spreadsheetId: c.id, properties: { title: c.titre }, sheets: c.feuilles.map((f) => ({
+      properties: { sheetId: f.sheetId, title: f.title },
+      data: [f.grille.length ? { rowData: f.grille.map((l) => ({ values: l.map((v) => (v === null || v === '' ? {} : { userEnteredValue: { stringValue: String(v) } })) })) } : {}],
+    })) });
     if (m[2] === '/values:batchGet') {
       const valueRanges = url.searchParams.getAll('ranges').map((r) => {
         const f = c.feuilles.find((x) => `'${x.title}'` === r);
@@ -98,7 +107,11 @@ export class FauxGoogle {
           const f = c.feuilles.find((x) => x.sheetId === r.appendCells.sheetId)!;
           while (f.grille.length && !f.grille.at(-1)!.some((v) => v !== null && v !== '')) f.grille.pop();
           f.grille.push(...r.appendCells.rows.map((l: { values: Cellule[] }) => l.values.map(valeur)));
-        }
+        } else if (r.addSheet) {
+          const { sheetId, title } = r.addSheet.properties;
+          if (c.feuilles.some((x) => x.sheetId === sheetId || x.title === title)) return json({ error: { status: 'INVALID_ARGUMENT' } }, 400);
+          c.feuilles.push({ sheetId, title, grille: [] });
+        } else if (r.deleteSheet) c.feuilles = c.feuilles.filter((x) => x.sheetId !== r.deleteSheet.sheetId);
       }
       return json({ spreadsheetId: c.id, replies: [] });
     }

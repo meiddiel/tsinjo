@@ -8,7 +8,7 @@ import { choisirFichier, selecteurDisponible } from '../../google/selecteur';
 import { preparerConnexion } from '../../google/session';
 import { nouvelId } from '../../stockage/base';
 import { mutation } from '../../stockage/depot';
-import { Champ, ChampMontant, useAction } from '../composants';
+import { Champ, ChampMontant, DetailsTechniques, diagnosticDe, useAction } from '../composants';
 import { app, useApp } from '../contexte';
 import { listerProfils } from '../profils';
 
@@ -24,8 +24,8 @@ export function Bienvenue() {
 const Etape = ({ n }: { n: number }) => <p className="etape">Étape {n} sur 3</p>;
 
 function Presentation({ commence, commencer }: { commence: boolean; commencer: () => void }) {
-  const { enLigne } = useApp();
-  const { occupe, lancer, erreur } = useAction();
+  const { enLigne, erreurSync } = useApp();
+  const { occupe, lancer, erreur, diagnostic } = useAction();
   const connus = listerProfils().filter((p) => p.genre === 'google');
   useEffect(() => { if (enLigne && app.google.configuree) preparerConnexion().catch(() => undefined); }, [enLigne]);
   const configuree = app.google.configuree;
@@ -56,8 +56,10 @@ function Presentation({ commence, commencer }: { commence: boolean; commencer: (
       {connus.length > 0 && <p className="aide">Données déjà présentes sur cet appareil : {connus.map((p) => p.email || p.titre).join(', ')}. Elles réapparaîtront après connexion avec le même compte et le même tableur.</p>}
       {!configuree && <p className="bandeau attention"><span>⚠ La connexion Google n'est pas encore configurée sur ce site. Suivez docs/GOOGLE.md. La démonstration fonctionne déjà.</span></p>}
       {!enLigne && <p className="bandeau attention"><span>⚠ La première configuration nécessite Internet.</span></p>}
+      {erreurSync && !erreur && <p className="bandeau attention" role="status"><span>⚠ {erreurSync.titre}</span></p>}
       <button type="button" className="principal large" disabled={occupe || !enLigne || !configuree} onClick={() => void lancer(() => app.connecter())}>{occupe ? 'Connexion…' : 'Se connecter avec Google'}</button>
       {erreur && <p className="erreur-champ" role="alert">⚠ {erreur}</p>}
+      <DetailsTechniques diagnostic={diagnostic} />
     </main>
   );
 }
@@ -66,8 +68,11 @@ function ChoixTableur() {
   const { session } = useApp();
   const [fichiers, setFichiers] = useState<FichierDrive[] | null>(null);
   const [raisons, setRaisons] = useState<string[]>([]);
-  const { occupe, lancer, erreur, setErreur } = useAction();
-  useEffect(() => { app.listerTableurs().then(setFichiers).catch((e: Error) => { setFichiers([]); setErreur(e.message); }); }, [setErreur]);
+  const { occupe, lancer, erreur, diagnostic } = useAction();
+  const [echecListe, setEchecListe] = useState<Error | null>(null);
+  const lister = () => app.listerTableurs().then((f) => { setFichiers(f); setEchecListe(null); }, (e: Error) => { setFichiers([]); setEchecListe(e); });
+  useEffect(() => void lister(), []);
+  const reprise = app.creationInterrompue() !== null;
   const ouvrir = (id: string) => lancer(async () => {
     setRaisons([]);
     try {
@@ -86,8 +91,12 @@ function ChoixTableur() {
         <div className="bandeau erreur" role="alert"><div><strong>Ce tableur n'est pas compatible. Il n'a pas été modifié.</strong>
           <ul>{raisons.slice(0, 6).map((r) => <li key={r}>{r}</li>)}</ul>Vous pouvez en créer un nouveau, séparé.</div></div>
       )}
-      <button type="button" className="principal large" disabled={occupe} onClick={() => void lancer(() => app.creerTableur())}>{occupe ? 'Préparation…' : 'Créer un nouveau tableur privé'}</button>
+      {reprise && !occupe && !erreur && <p className="bandeau info"><span>Une création de tableur a été interrompue. La reprendre n'en crée pas un second.</span></p>}
+      <button type="button" className="principal large" disabled={occupe} onClick={() => void lancer(() => app.creerTableur().catch((e: unknown) => { void lister(); throw e; }))}>{occupe ? 'Préparation…' : reprise ? 'Reprendre la création du tableur' : 'Créer un nouveau tableur privé'}</button>
+      {erreur && <p className="erreur-champ" role="alert">⚠ {erreur}</p>}
+      <DetailsTechniques diagnostic={diagnostic} />
       <h2>Ou reprendre un tableur existant</h2>
+      {echecListe && <><p className="erreur-champ" role="alert">⚠ {echecListe.message}</p><DetailsTechniques diagnostic={diagnosticDe(echecListe)} /></>}
       {fichiers === null ? <p role="status">Recherche…</p> : fichiers.length === 0
         ? <p className="aide">Aucun tableur déjà utilisé avec cette application.</p>
         : <ul className="liste">{fichiers.map((f) => (
@@ -96,7 +105,6 @@ function ChoixTableur() {
         const id = await choisirFichier(app.google.jeton() ?? '');
         if (id) void ouvrir(id);
       })}>Parcourir mon Google Drive</button>}
-      {erreur && <p className="erreur-champ" role="alert">⚠ {erreur}</p>}
     </main>
   );
 }
@@ -108,6 +116,7 @@ function Reprise() {
     <main className="centre">
       <h1>{syncEnCours || occupe ? 'Préparation du tableur…' : 'Terminer la configuration'}</h1>
       <p role="status">{erreurSync?.titre ?? 'Lecture de votre tableur.'}</p>
+      <DetailsTechniques diagnostic={erreurSync?.diagnostic} />
       {erreur && <p className="erreur-champ" role="alert">⚠ {erreur}</p>}
       {!syncEnCours && <button type="button" className="principal large" disabled={occupe} onClick={() => void lancer(async () => {
         if (!session) await app.connecter();

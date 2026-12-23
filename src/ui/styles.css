@@ -157,3 +157,9 @@ details[open] > summary::before { content: '▾'; }
 dialog { width: min(30rem, calc(100vw - 2rem)); max-height: 90dvh; overflow: auto; border: 1px solid var(--trait); border-radius: 16px; padding: 1.25rem; background: var(--surface); color: var(--encre); }
 dialog::backdrop { background: rgb(0 0 0 / .5); }
 @media (prefers-reduced-motion: no-preference) { .barre span { transition: width .25s ease-out; } }
+
+.technique { margin: .3rem 0 0; font-size: .88rem; text-align: left; }
+.technique dl { margin: 0 0 .5rem; }
+.technique dl > div { display: flex; flex-wrap: wrap; gap: 0 .5rem; }
+.technique dt::after { content: ' :'; }
+.technique dd { margin: 0; overflow-wrap: anywhere; font-family: ui-monospace, monospace; }

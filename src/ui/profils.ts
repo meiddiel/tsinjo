@@ -1,3 +1,5 @@
+import type { Creation, SuiviCreation } from '../google/creation';
+
 /** Un profil = un compte Google + un tableur. Chacun possède sa propre base IndexedDB. */
 export interface Profil {
   /** Sert aussi de nom de base locale. */
@@ -45,3 +47,19 @@ export function retirerProfil(id: string) {
   const r = lire();
   ecrire({ actif: r.actif === id ? null : r.actif, profils: r.profils.filter((p) => p.id !== id) });
 }
+
+/** Création de tableur commencée et pas encore terminée, par compte Google. Ne contient aucune donnée financière. */
+const cleCreation = (compteGoogle: string) => `tsinjo:creation:${compteGoogle}`;
+export function creationEnCours(compteGoogle: string): Creation | null {
+  try {
+    const c = JSON.parse(localStorage.getItem(cleCreation(compteGoogle)) ?? '') as Creation;
+    return typeof c.cle === 'string' ? c : null;
+  } catch {
+    return null;
+  }
+}
+export const suiviCreation = (compteGoogle: string): SuiviCreation => ({
+  lire: () => creationEnCours(compteGoogle),
+  ecrire: (c) => localStorage.setItem(cleCreation(compteGoogle), JSON.stringify(c)),
+});
+export const oublierCreation = (compteGoogle: string) => localStorage.removeItem(cleCreation(compteGoogle));

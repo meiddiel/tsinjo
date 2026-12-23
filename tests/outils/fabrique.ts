@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { categoriesInitiales } from '../../src/domaine/defauts';
 import type { AvecId, Compte, Donnees, Operation, Prevision, Recurrence } from '../../src/domaine/types';
 import { creerAppel } from '../../src/google/api';
-import { creerClasseur } from '../../src/google/classeur';
+import { creerClasseur, type Creation } from '../../src/google/creation';
 import { ouvrirBase, type Base } from '../../src/stockage/base';
 import { enregistrer, lireTout, mutation, type Mutation } from '../../src/stockage/depot';
 import { synchroniser } from '../../src/sync/moteur';
@@ -49,7 +49,8 @@ export class Appareil {
 /** Tableur créé par le vrai code de création, avec catégories et deux comptes. */
 export async function installer(google: FauxGoogle): Promise<Appareil> {
   const appel = creerAppel({ jeton: () => 'jeton-test', surSessionExpiree: () => undefined, attendre: async () => undefined, fetch: (...a) => google.fetch(...a) });
-  const { id } = await creerClasseur(appel, 'Test');
+  let creation: Creation | null = null;
+  const id = await creerClasseur(appel, { lire: () => creation, ecrire: (c) => void (creation = c) }, 'Test', async () => undefined);
   const a = await Appareil.creer(google, id);
   await a.saisir(
     ...categoriesInitiales('').map((c) => mutation('categories', c.id, c.contenu)),

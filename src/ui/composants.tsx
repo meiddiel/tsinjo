@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { grouper, lireMontant } from '../domaine/argent';
+import { ErreurGoogle, type Diagnostic } from '../google/api';
 import { retour } from './contexte';
 
 export function Champ({ titre, aide, erreur, children }: { titre: string; aide?: ReactNode; erreur?: string | undefined; children: (p: { id: string; 'aria-describedby': string; 'aria-invalid': boolean }) => ReactNode }) {
@@ -103,21 +104,42 @@ export function useAction() {
   const verrou = useRef(false);
   const [occupe, setOccupe] = useState(false);
   const [erreur, setErreur] = useState('');
+  const [diagnostic, setDiagnostic] = useState<Diagnostic | null>(null);
   const lancer = async (f: () => Promise<unknown>) => {
     if (verrou.current) return;
     verrou.current = true;
     setOccupe(true);
     setErreur('');
+    setDiagnostic(null);
     try {
       await f();
     } catch (e) {
+      setDiagnostic(diagnosticDe(e));
       setErreur(e instanceof Error && e.message ? e.message : 'Une erreur est survenue.');
     } finally {
       verrou.current = false;
       setOccupe(false);
     }
   };
-  return { occupe, lancer, erreur, setErreur };
+  return { occupe, lancer, erreur, setErreur, diagnostic };
+}
+
+export const diagnosticDe = (e: unknown): Diagnostic | null => (e instanceof ErreurGoogle ? e.diagnostic : null);
+
+/** Repliés par défaut. Ne contient ni jeton, ni adresse, ni donnée financière : peut être copié et partagé. */
+export function DetailsTechniques({ diagnostic: d }: { diagnostic: Diagnostic | null | undefined }) {
+  const [copie, setCopie] = useState(false);
+  if (!d) return null;
+  const lignes = [
+    ['Opération', d.operation], ['Code HTTP', d.http], ['Statut Google', d.statut], ['Raison', d.raison ?? (d.http ? 'non précisée par Google' : undefined)], ['Service', d.service], ['Constat', d.constat],
+  ].filter(([, v]) => v !== undefined);
+  return (
+    <details className="technique">
+      <summary>Détails techniques</summary>
+      <dl>{lignes.map(([t, v]) => <div key={t}><dt>{t}</dt><dd>{v}</dd></div>)}</dl>
+      <button type="button" onClick={() => void navigator.clipboard?.writeText(lignes.map((l) => l.join(' : ')).join('\n')).then(() => setCopie(true), () => undefined)}>{copie ? '✓ Copié' : 'Copier'}</button>
+    </details>
+  );
 }
 
 export function Entete({ titre, children }: { titre: string; children?: ReactNode }) {
