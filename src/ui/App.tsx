@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { libelleInstant } from '../domaine/dates';
 import { enregistrerServiceWorker } from '../pwa/enregistrement';
+import { urlClasseur } from '../google/classeur';
 import { app, lien, useApp, useRoute } from './contexte';
 import { Accueil } from './ecrans/Accueil';
 import { AVenir } from './ecrans/AVenir';
@@ -93,7 +94,7 @@ export function App() {
 }
 
 function BarreEtat() {
-  const { profil, local, enLigne, session, syncEnCours, erreurSync } = useApp();
+  const { profil, local, enLigne, session, syncEnCours, erreurSync, partage } = useApp();
   const [erreur, setErreur] = useState<{ message: string; diagnostic: Diagnostic | null } | null>(null);
   if (profil?.genre === 'demo') {
     return <div className="bandeau attention"><span><strong>Mode démonstration</strong> — données fictives, jamais synchronisées.</span>
@@ -105,20 +106,24 @@ function BarreEtat() {
     setErreur(null);
     app.connecter().catch((e: Error) => setErreur({ message: e.message, diagnostic: diagnosticDe(e) }));
   };
-  const texte = syncEnCours ? 'Synchronisation en cours…' : !enLigne ? 'Hors connexion' : !session ? 'Google déconnecté' : erreurSync ? 'Erreur de synchronisation' : attente ? 'Changements à envoyer' : 'À jour';
+  // La saisie est déjà en sécurité : l'envoi vers Sheets ne doit pas donner l'impression qu'il faut attendre.
+  const envoi = attente > 0 && enLigne && !!session && !erreurSync;
+  const texte = envoi ? 'Enregistré sur l\'appareil' : syncEnCours ? 'Synchronisation en cours…' : !enLigne ? 'Hors connexion' : !session ? 'Google déconnecté' : erreurSync ? 'Erreur de synchronisation' : 'À jour';
   const message = erreur?.message || (erreurSync && enLigne ? [erreurSync.titre, ...erreurSync.details].join(' ') : '');
   return (
     <>
       <div className="barre-etat">
         <div role="status">
           <strong>{texte}</strong>
-          <span>{attente ? `${attente} changement${attente > 1 ? 's' : ''} en attente · ` : ''}{local?.derniereSync ? `Dernière synchro : ${libelleInstant(local.derniereSync)}` : 'Jamais synchronisé'}</span>
+          <span>{attente ? `${attente} changement${attente > 1 ? 's' : ''} en attente · ` : ''}{envoi && syncEnCours ? 'Envoi vers Google Sheets…' : local?.derniereSync ? `Dernière synchro : ${libelleInstant(local.derniereSync)}` : 'Jamais synchronisé'}</span>
         </div>
         {enLigne && (session
           ? <button type="button" disabled={syncEnCours} onClick={() => void app.synchroniser()}>Synchroniser</button>
           : <button type="button" onClick={connecter}>Se reconnecter</button>)}
       </div>
       {message && <div className="bandeau erreur" role="alert"><div>⚠ {message}<DetailsTechniques diagnostic={erreur ? erreur.diagnostic : erreurSync?.diagnostic} /></div></div>}
+      {partage && profil && <div className="bandeau attention" role="status"><span>⚠ {partage === 'lien' ? 'Votre tableur est visible par toute personne qui a son lien.' : 'Votre tableur est partagé avec d\'autres personnes.'} Dans Google Sheets, touchez Partager, puis limitez l'accès à vous seul.</span>
+        <a href={urlClasseur(profil.classeurId)} target="_blank" rel="noreferrer">Ouvrir</a></div>}
       {aVerifier > 0 && <a className="bandeau attention" href={lien('verifier')}><span>⚠ {aVerifier} point{aVerifier > 1 ? 's' : ''} à vérifier dans vos données</span><span aria-hidden="true">→</span></a>}
     </>
   );

@@ -144,7 +144,7 @@ describe('confidentialité et contenu', () => {
   it('refuse de préparer un tableur partagé', async () => {
     google.pannes.push({ quand: 'avant', url: ONGLETS, reponse: erreurHttp(400) });
     await echec();
-    google.classeurs.get('classeur-1')!.partage = true;
+    google.classeurs.get('classeur-1')!.partage = 'user';
     expect((await echec()).message).toMatch(/est partagé/);
     expect(google.classeurs.get('classeur-1')!.feuilles).toHaveLength(1);
   });

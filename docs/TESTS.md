@@ -4,7 +4,7 @@
 
 ## Exécutés et réussis
 
-### Unitaires et intégration — 93 tests (`npm test`)
+### Unitaires et intégration — 98 tests (`npm test`)
 
 Vitest, IndexedDB en mémoire et **simulateur** des API Google. L'horloge système est réglée sur Los Angeles pour vérifier que les dates suivent bien Antananarivo.
 
@@ -19,7 +19,7 @@ Vitest, IndexedDB en mémoire et **simulateur** des API Google. L'horloge systè
 - création du tableur : réussite, onglets, erreurs 400, 401, 403, 404, 429 et 5xx, réponse perdue, préparation interrompue, jeton expiré, reprise sans doublon, tableur partagé ;
 - CSV : accents, guillemets, formules neutralisées.
 
-### Navigateur — 16 tests (`npm run test:e2e`)
+### Navigateur — 17 tests (`npm run test:e2e`)
 
 Chromium émulant un Pixel 7, sur le site **compilé** et servi comme GitHub Pages (sous-dossier, vrais 404). Google y est **simulé**.
 
@@ -43,7 +43,8 @@ Chromium émulant un Pixel 7, sur le site **compilé** et servi comme GitHub Pag
 Ces points ne sont **pas vérifiés**. Un simulateur ne prouve pas le comportement du vrai service.
 
 - [x] Connexion réelle depuis `https://meiddiel.github.io` (constatée par l'utilisateur)
-- [ ] Création du tableur (échouait avec un 403 dans la version 1.0.0 ; correction à valider) : sept onglets, listes déroulantes, colonnes grisées
+- [x] Création du tableur avec ses sept onglets (constatée le 23 décembre 2026)
+- [ ] Listes déroulantes et colonnes grisées
 - [ ] Une dépense apparaît dans Sheets ; un montant modifié dans Sheets revient dans l'application
 - [ ] Ligne ajoutée à la main ; ligne supprimée ; « Supprimé = OUI »
 - [ ] Reconnexion après expiration du jeton (environ une heure)

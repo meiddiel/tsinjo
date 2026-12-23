@@ -2,7 +2,7 @@ import { deleteDB } from 'idb';
 import { categoriesInitiales } from '../domaine/defauts';
 import { aujourdhui } from '../domaine/dates';
 import { creerAppel, ErreurGoogle, pendant, temporisation, type Appel, type Diagnostic } from '../google/api';
-import { copierClasseur, lireClasseur, lireCompteGoogle, listerClasseurs, type CompteGoogle } from '../google/classeur';
+import { copierClasseur, lireClasseur, lireCompteGoogle, lirePartage, listerClasseurs, type CompteGoogle, type Partage } from '../google/classeur';
 import { creerClasseur } from '../google/creation';
 import { ErreurSchema } from '../google/schema';
 import { SessionGoogle } from '../google/session';
@@ -22,6 +22,8 @@ export interface EtatApplication {
   syncEnCours: boolean;
   erreurSync: { titre: string; details: string[]; reconnexion: boolean; diagnostic?: Diagnostic | null } | null;
   aujourdhui: string;
+  /** Le tableur est visible par d'autres que son propriétaire. */
+  partage: Partage;
 }
 
 const attendre = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
@@ -29,12 +31,13 @@ const INTERVALLE = 5 * 60_000;
 
 export class Application {
   #etat: EtatApplication = {
-    phase: 'chargement', profil: null, local: null, enLigne: navigator.onLine, session: null, syncEnCours: false, erreurSync: null, aujourdhui: aujourdhui(),
+    phase: 'chargement', profil: null, local: null, enLigne: navigator.onLine, session: null, syncEnCours: false, erreurSync: null, aujourdhui: aujourdhui(), partage: null,
   };
   #abonnes = new Set<() => void>();
   #db: Base | null = null;
   #minuterie: ReturnType<typeof setTimeout> | undefined;
   #echecs = 0;
+  #partageVerifie = 0;
   #canal = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('suivi-depenses');
   readonly google = new SessionGoogle(import.meta.env.VITE_GOOGLE_CLIENT_ID);
   readonly appel: Appel = creerAppel({
@@ -150,6 +153,7 @@ export class Application {
       if (navigator.locks) await navigator.locks.request(`sync:${profil.id}`, cycle);
       else await cycle();
       this.#echecs = 0;
+      void this.#verifierPartage(profil);
       return true;
     } catch (e) {
       const passagere = e instanceof ErreurGoogle && e.passagere;
@@ -168,6 +172,18 @@ export class Application {
       await this.#apresChangement();
       // Une saisie faite pendant le cycle repart sans attendre l'intervalle suivant.
       if (this.#echecs === 0 && !this.#etat.erreurSync && this.#aEnvoyer()) this.programmer(3000);
+    }
+  }
+  /** En arrière-plan, au plus toutes les 10 minutes, ou à chaque synchronisation tant que l'alerte est affichée. */
+  async #verifierPartage(profil: Profil) {
+    if (!this.#etat.partage && Date.now() - this.#partageVerifie < 10 * 60_000) return;
+    this.#partageVerifie = Date.now();
+    try {
+      const partage = await lirePartage(this.appel, profil.classeurId);
+      if (this.#etat.profil?.id === profil.id) this.#changer({ partage });
+    } catch {
+      // Inconnu n'est pas « privé » : on garde l'alerte éventuelle et on revérifie à la prochaine synchronisation.
+      this.#partageVerifie = 0;
     }
   }
   #aEnvoyer(): boolean {
@@ -260,7 +276,8 @@ export class Application {
     clearTimeout(this.#minuterie);
     this.#db?.close();
     this.#db = null;
-    this.#changer({ phase: 'accueil', profil: null, local: null, session: null, erreurSync: null });
+    this.#partageVerifie = 0;
+    this.#changer({ phase: 'accueil', profil: null, local: null, session: null, erreurSync: null, partage: null });
     location.hash = '#/';
   }
   /** Les données locales et les changements en attente restent dans la base de ce profil. */

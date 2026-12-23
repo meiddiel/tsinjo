@@ -4,7 +4,7 @@
  */
 type V = string | number | boolean | null;
 interface Feuille { sheetId: number; title: string; grille: V[][] }
-interface Classeur { id: string; titre: string; feuilles: Feuille[]; appProperties?: Record<string, string>; partage?: boolean; corbeille?: boolean }
+interface Classeur { id: string; titre: string; feuilles: Feuille[]; appProperties?: Record<string, string>; partage?: 'anyone' | 'user'; corbeille?: boolean }
 type Panne = { quand: 'avant' | 'apres'; methode?: 'GET' | 'POST'; url?: RegExp; reponse: () => Response };
 
 const json = (corps: unknown, status = 200, entetes: Record<string, string> = {}) =>
@@ -55,7 +55,7 @@ export class FauxGoogle {
     const fichier = /^\/drive\/v3\/files\/([^/]+)$/.exec(p);
     if (fichier) {
       const c = this.classeurs.get(fichier[1]!);
-      return c ? json({ id: c.id, shared: !!c.partage, trashed: !!c.corbeille }) : json({ error: { errors: [{ reason: 'notFound' }] } }, 404);
+      return c ? json({ id: c.id, shared: !!c.partage, trashed: !!c.corbeille, permissions: [{ type: 'user' }, ...(c.partage ? [{ type: c.partage }] : [])] }) : json({ error: { errors: [{ reason: 'notFound' }] } }, 404);
     }
     const recherche = /appProperties has \{ key='([^']+)' and value='([^']+)' \}/.exec(url.searchParams.get('q') ?? '');
     if (p === '/drive/v3/files') return json({ files: [...this.classeurs.values()].filter((c) => !c.corbeille && (!recherche || c.appProperties?.[recherche[1]!] === recherche[2])).map((c) => ({ id: c.id, name: c.titre, shared: !!c.partage, trashed: false, modifiedTime: '2026-01-01T00:00:00Z' })) });
@@ -75,9 +75,10 @@ export class FauxGoogle {
       data: [f.grille.length ? { rowData: f.grille.map((l) => ({ values: l.map((v) => (v === null || v === '' ? {} : { userEnteredValue: { stringValue: String(v) } })) })) } : {}],
     })) });
     if (m[2] === '/values:batchGet') {
+      // Comme Google : un seul onglet absent fait refuser toute la lecture.
+      if (url.searchParams.getAll('ranges').some((r) => !c.feuilles.some((x) => `'${x.title}'` === r))) return json({ error: { status: 'INVALID_ARGUMENT' } }, 400);
       const valueRanges = url.searchParams.getAll('ranges').map((r) => {
-        const f = c.feuilles.find((x) => `'${x.title}'` === r);
-        if (!f) throw new Error(`plage inconnue ${r}`);
+        const f = c.feuilles.find((x) => `'${x.title}'` === r)!;
         // Comme Google : cellules vides « "" », fins de ligne et lignes vides finales omises.
         const values = f.grille.map((l) => {
           const x = l.map((v) => v ?? '');

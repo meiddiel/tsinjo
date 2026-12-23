@@ -306,3 +306,23 @@ test('synchronisation refusée : données locales conservées, détails accessib
   await page.getByRole('button', { name: 'Synchroniser' }).click();
   await expect.poll(() => google.lignes('Opérations').length).toBe(1);
 });
+
+test('saisie rassurante pendant un envoi lent, alerte si le tableur devient partagé', async ({ page, context }) => {
+  const { google } = await brancher(context);
+  await installerApplication(page);
+  const f = google.fetch;
+  google.fetch = async (...a) => { await new Promise((ok) => setTimeout(ok, 400)); return f(...a); };
+  await ajouterDepense(page, '1000');
+  await expect(page.getByText('Enregistré sur l\'appareil')).toBeVisible();
+  await expect(page.getByText(/Envoi vers Google Sheets…/)).toBeVisible();
+  await expect(page.getByText('À jour', { exact: true })).toBeVisible();
+  await expect(page.getByText(/visible par toute personne/)).toHaveCount(0);
+
+  [...google.classeurs.values()][0]!.partage = 'anyone';
+  await page.reload();
+  await page.getByRole('button', { name: 'Se reconnecter' }).click();
+  await expect(page.getByText(/visible par toute personne qui a son lien/)).toBeVisible();
+  [...google.classeurs.values()][0]!.partage = undefined;
+  await page.getByRole('button', { name: 'Synchroniser' }).click();
+  await expect(page.getByText(/visible par toute personne/)).toHaveCount(0);
+});

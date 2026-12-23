@@ -75,17 +75,26 @@ interface MetaClasseur {
 
 export const chemin = (id: string) => `${SHEETS}/${encodeURIComponent(id)}`;
 
-/** Lit tout le classeur. Toute anomalie de structure lève ErreurSchema AVANT la moindre comparaison. */
+/**
+ * Lit tout le classeur. Toute anomalie de structure lève ErreurSchema AVANT la moindre comparaison.
+ * Structure et données sont demandées en même temps : sur un réseau lent, l'attente est divisée par deux.
+ */
 export async function lireClasseur(appel: Appel, id: string): Promise<Instantane> {
-  const meta = await appel<MetaClasseur>(`${chemin(id)}?fields=spreadsheetId,properties.title,sheets.properties(sheetId,title)`, { operation: 'lecture de la structure du tableur' });
-  const parTitre = new Map(meta.sheets.map((s) => [s.properties.title, s.properties.sheetId]));
   const onglets = [ONGLET_PARAMETRES, ...TABLES.map((t) => ONGLETS[t])];
-  const raisons = onglets.filter((o) => !parTitre.has(o)).map((o) => `Onglet « ${o} » introuvable.`);
-  if (raisons.length) throw new ErreurSchema(raisons);
-
   const p = new URLSearchParams({ majorDimension: 'ROWS', valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'SERIAL_NUMBER' });
   for (const o of onglets) p.append('ranges', `'${o}'`);
-  const { valueRanges } = await appel<{ valueRanges?: { values?: Valeur[][] }[] }>(`${chemin(id)}/values:batchGet?${p}`, { operation: 'lecture des données du tableur' });
+  const [structure, donnees] = await Promise.allSettled([
+    appel<MetaClasseur>(`${chemin(id)}?fields=spreadsheetId,properties.title,sheets.properties(sheetId,title)`, { operation: 'lecture de la structure du tableur' }),
+    appel<{ valueRanges?: { values?: Valeur[][] }[] }>(`${chemin(id)}/values:batchGet?${p}`, { operation: 'lecture des données du tableur' }),
+  ]);
+  if (structure.status === 'rejected') throw structure.reason;
+  const meta = structure.value;
+  const parTitre = new Map(meta.sheets.map((s) => [s.properties.title, s.properties.sheetId]));
+  const raisons = onglets.filter((o) => !parTitre.has(o)).map((o) => `Onglet « ${o} » introuvable.`);
+  // Avant l'échec des données : Google refuse la lecture d'un onglet absent sans dire clairement lequel.
+  if (raisons.length) throw new ErreurSchema(raisons);
+  if (donnees.status === 'rejected') throw donnees.reason;
+  const { valueRanges } = donnees.value;
   if (valueRanges?.length !== onglets.length) throw new ErreurSchema(['Lecture incomplète du tableur : rien n\'a été modifié.']);
 
   lireParametres(valueRanges[0]!.values ?? [], raisons);
@@ -202,6 +211,15 @@ export interface CompteGoogle { id: string; email: string }
 export async function lireCompteGoogle(appel: Appel): Promise<CompteGoogle> {
   const { user } = await appel<{ user: { permissionId: string; emailAddress?: string } }>(`${DRIVE}/about?fields=user(permissionId,emailAddress)`, { operation: 'identification du compte' });
   return { id: user.permissionId, email: user.emailAddress ?? '' };
+}
+
+export type Partage = 'lien' | 'personnes' | null;
+
+/** Lecture seule : l'application ne modifie jamais les droits d'accès. Aucune adresse n'est demandée. */
+export async function lirePartage(appel: Appel, id: string): Promise<Partage> {
+  const f = await appel<{ shared?: boolean; permissions?: { type: string }[] }>(`${DRIVE}/files/${encodeURIComponent(id)}?fields=shared,permissions(type)`, { operation: 'contrôle du partage' });
+  if (f.permissions?.some((p) => p.type === 'anyone')) return 'lien';
+  return f.shared ? 'personnes' : null;
 }
 
 export const urlClasseur = (id: string) => `https://docs.google.com/spreadsheets/d/${encodeURIComponent(id)}/edit`;

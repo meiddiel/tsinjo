@@ -17,10 +17,12 @@ La comparaison porte sur le contenu, jamais sur les horodatages.
 
 ## Déroulement
 
-1. **Lire** la structure puis toutes les données. Une lecture en échec, incomplète ou incompatible arrête tout, sans rien modifier.
+1. **Lire** en même temps la structure et toutes les données. Une lecture en échec, incomplète ou incompatible arrête tout, sans rien modifier.
 2. **Fusionner** dans une seule transaction IndexedDB.
 3. **Écrire** en un seul `spreadsheets.batchUpdate`, que Google applique entièrement ou pas du tout. Un transfert et ses frais sont toujours dans le même appel.
 4. **Relire**. Un changement ne quitte la file que lorsque la relecture le montre dans Sheets.
+
+La saisie est enregistrée sur l'appareil avant tout cela : il n'est pas nécessaire d'attendre la fin de l'envoi. Avec un changement à envoyer, une synchronisation demande trois allers-retours vers Google.
 
 Elle se lance à la connexion, après une saisie, au retour d'Internet ou au premier plan, toutes les 5 minutes, et avec le bouton **Synchroniser**.
 
