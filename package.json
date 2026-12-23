@@ -1,0 +1,42 @@
+{
+  "name": "suivi-depenses",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Application personnelle de suivi des dépenses et revenus (PWA + Google Sheets)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "node scripts/serveur-pages.mjs",
+    "typecheck": "tsc -b",
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "icones": "node scripts/generer-icones.mjs",
+    "verifier": "npm run typecheck && npm run lint && npm test && npm run build"
+  },
+  "dependencies": {
+    "idb": "^8.0.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "fake-indexeddb": "^6.2.9",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.77.0",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

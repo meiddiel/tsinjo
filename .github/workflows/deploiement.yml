@@ -1,0 +1,59 @@
+name: Déploiement GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  verifications:
+    uses: ./.github/workflows/ci.yml
+
+  deployer:
+    needs: verifications
+    # Un lancement manuel depuis une autre branche ne doit pas publier.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          # Variables publiques (Settings > Secrets and variables > Actions > Variables).
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          VITE_GOOGLE_API_KEY: ${{ vars.GOOGLE_API_KEY }}
+          VITE_GOOGLE_PROJECT_NUMBER: ${{ vars.GOOGLE_PROJECT_NUMBER }}
+      - name: Refuser de publier un secret OAuth
+        run: |
+          if grep -rE 'GOCSPX-|BEGIN PRIVATE KEY|ya29\.' dist; then
+            echo "::error::Un secret semble présent dans le site compilé."
+            exit 1
+          fi
+      - name: Signaler une configuration Google absente
+        if: vars.GOOGLE_CLIENT_ID == ''
+        run: echo "::warning::La variable GOOGLE_CLIENT_ID n'est pas définie, seule la démonstration fonctionnera."
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ./dist
+      - id: deploiement
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

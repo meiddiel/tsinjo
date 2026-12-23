@@ -1,0 +1,14 @@
+node_modules
+dist
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+playwright-report
+test-results
+coverage
+.DS_Store
+# Exports personnels : jamais dans le dépôt
+*.csv
+*.xlsx
+client_secret*.json
